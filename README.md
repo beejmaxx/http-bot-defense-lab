@@ -27,6 +27,28 @@ This repository makes those decisions executable and reviewable under one
 explicit assumption: the defender can observe server-side HTTP and marketplace
 events.
 
+## POC assumptions
+
+These are working hypotheses used to make the prototype concrete. They are not
+claims about any production platform.
+
+| Category | POC assumption | What must be validated in production |
+| --- | --- | --- |
+| Product boundary | The abuse surface is a companion-style marketplace whose meaningful actions reach a server-controlled HTTP API. Gameplay input automation, console memory, and proprietary non-HTTP protocols are outside scope. | Inventory the actual routes, protocols, services, and ownership boundaries. |
+| Identity | Requests can be associated with authenticated account and session identifiers. | Review authentication semantics, account sharing, session rotation, and privacy constraints. |
+| Device signal | A server-issued pseudonymous device identifier may be available, but it can be unstable or spoofed and is never proof by itself. | Measure stability, collision, replacement, emulator, and spoof-resistance behavior. |
+| Network signal | A coarse network identifier can be derived, but households, VPNs, universities, carrier NAT, and IPv6 make it weak evidence. | Establish lawful derivation and retention, then measure legitimate fanout patterns. |
+| Observability | Server-side timestamps, normalized endpoint/method, response outcome, request duration, and minimal marketplace-action metadata are available. No screen, input-device, or client-process visibility is assumed. | Confirm event completeness, clock behavior, missingness, retries, and schema quality. |
+| Online budget | Request-time scoring should be bounded and add less than 10 ms p95. Most detector failures should fail open and alert. | Set endpoint-specific latency, availability, and failure-mode requirements. |
+| Enforcement | Responses can progress from observe to throttle, challenge, temporary restriction, and review. Permanent suspension requires stronger governance than this POC provides. | Align actions with product policy, accessibility, support, legal, appeals, and rollback procedures. |
+| Error cost | A false positive that adds friction to a legitimate user is assumed to cost more than one missed suspicious request. | Quantify harm by endpoint, intervention, user segment, and abuse outcome. |
+| Data and scale | Raw request metadata should have short retention; traffic volume, burst shape, review capacity, and infrastructure cost are unknown. | Measure the real workload and establish purpose-specific retention and aggregation. |
+| Evaluation | Synthetic profiles and exact labels are sufficient to test mechanics and known hypotheses, but not effectiveness. Score 60 is a demonstration threshold, not a calibrated production threshold. | Evaluate reviewed outcomes with temporal/account holdouts, observed base rates, ambiguity, drift, and appeal data. |
+
+The fuller [assumptions register](docs/assumptions.md) pairs each hypothesis with
+a validation step. The [threat model](docs/threat-model.md) defines the explicit
+in-scope and out-of-scope behaviors.
+
 ## Demonstrated result
 
 The deterministic seed-42 scenario produces 2,680 requests from 74 accounts:
