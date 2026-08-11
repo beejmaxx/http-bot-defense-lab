@@ -20,19 +20,21 @@ import (
 const maxRequestBody = 16 << 10
 
 type Server struct {
-	clock    clockpkg.Clock
-	market   *market.Service
-	policy   *policy.Engine
-	recorder events.Recorder
-	logger   *slog.Logger
-	handler  http.Handler
-	sequence atomic.Uint64
+	clock        clockpkg.Clock
+	market       *market.Service
+	policy       *policy.Engine
+	shadowPolicy *policy.Engine
+	recorder     events.Recorder
+	logger       *slog.Logger
+	handler      http.Handler
+	sequence     atomic.Uint64
 }
 
 type Options struct {
 	Clock          clockpkg.Clock
 	Market         *market.Service
 	Policy         *policy.Engine
+	ShadowPolicy   *policy.Engine
 	Recorder       events.Recorder
 	Logger         *slog.Logger
 	MetricsHandler http.Handler
@@ -40,11 +42,12 @@ type Options struct {
 
 func New(options Options) *Server {
 	server := &Server{
-		clock:    options.Clock,
-		market:   options.Market,
-		policy:   options.Policy,
-		recorder: options.Recorder,
-		logger:   options.Logger,
+		clock:        options.Clock,
+		market:       options.Market,
+		policy:       options.Policy,
+		shadowPolicy: options.ShadowPolicy,
+		recorder:     options.Recorder,
+		logger:       options.Logger,
 	}
 	if server.clock == nil {
 		server.clock = clockpkg.Real{}
@@ -109,7 +112,7 @@ func (s *Server) auditAndEnforce(next http.Handler) http.Handler {
 		at := s.clock.Now()
 		requestID := fmt.Sprintf("request-%012d", s.sequence.Add(1))
 		endpoint := normalizeEndpoint(r.Method, r.URL.Path)
-		decision := s.policy.Evaluate(policy.Observation{
+		observation := policy.Observation{
 			At:        at,
 			AccountID: r.Header.Get("X-Account-ID"),
 			SessionID: r.Header.Get("X-Session-ID"),
@@ -117,7 +120,13 @@ func (s *Server) auditAndEnforce(next http.Handler) http.Handler {
 			NetworkID: r.Header.Get("X-Network-ID"),
 			Method:    r.Method,
 			Endpoint:  endpoint,
-		})
+		}
+		decision := s.policy.Evaluate(observation)
+		var shadowDecision *policy.Decision
+		if s.shadowPolicy != nil {
+			candidate := s.shadowPolicy.Evaluate(observation)
+			shadowDecision = &candidate
+		}
 
 		w.Header().Set("X-Request-ID", requestID)
 		w.Header().Set("X-Policy-Action", string(decision.Action))
@@ -153,10 +162,19 @@ func (s *Server) auditAndEnforce(next http.Handler) http.Handler {
 			Status:        captured.status,
 			LatencyMicros: time.Since(started).Microseconds(),
 			Decision: events.Decision{
+				Version: s.policy.Version(),
 				Action:  string(decision.Action),
 				Score:   decision.Score,
 				Reasons: append([]string(nil), decision.Reasons...),
 			},
+		}
+		if shadowDecision != nil {
+			event.ShadowDecision = &events.Decision{
+				Version: s.shadowPolicy.Version(),
+				Action:  string(shadowDecision.Action),
+				Score:   shadowDecision.Score,
+				Reasons: append([]string(nil), shadowDecision.Reasons...),
+			}
 		}
 		if err := s.recorder.Record(event); err != nil {
 			s.logger.Error("record request audit", "request_id", requestID, "error", err)

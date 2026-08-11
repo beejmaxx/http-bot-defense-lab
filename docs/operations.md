@@ -30,3 +30,8 @@ blanket fail-open or fail-closed rule is not responsible for every operation.
 - appeal and overturn rate;
 - legitimate requests challenged or throttled;
 - harmful transactions completed before intervention.
+
+The interactive model at `cmd/operations` makes the relationship between these
+metrics explicit. Its formulas and source contract are documented in the
+[KPI framework](kpi-framework.md). The [30/60/90-day plan](30-60-90-plan.md)
+turns the prototype into a staged discovery, shadow, pilot, and operating plan.

@@ -9,6 +9,7 @@ import (
 
 	clockpkg "github.com/beejmaxx/http-bot-defense-lab/internal/clock"
 	"github.com/beejmaxx/http-bot-defense-lab/internal/events"
+	"github.com/beejmaxx/http-bot-defense-lab/internal/policy"
 )
 
 func TestMissingIdentityIsAuditedAndDenied(t *testing.T) {
@@ -74,6 +75,31 @@ func TestFixedLoopTrafficIsEventuallyChallenged(t *testing.T) {
 	}
 	if !challenged {
 		t.Fatal("fixed-loop traffic was never challenged")
+	}
+}
+
+func TestShadowDecisionIsAuditedButNotEnforced(t *testing.T) {
+	start := time.Date(2026, 8, 11, 12, 0, 0, 0, time.UTC)
+	manualClock := clockpkg.NewManual(start)
+	recorder := &events.MemoryRecorder{}
+	server := New(Options{
+		Clock: manualClock, Recorder: recorder,
+		Policy: policy.New(policy.DefaultConfig()), ShadowPolicy: policy.New(policy.CandidateConfig()),
+	})
+	for i := range 22 {
+		manualClock.Set(start.Add(time.Duration(i) * 300 * time.Millisecond))
+		response := httptest.NewRecorder()
+		server.Handler().ServeHTTP(response, authorizedRequest(http.MethodGet, "/v1/market/items", nil))
+		if response.Code != http.StatusOK || response.Header().Get("X-Policy-Action") != "allow" {
+			t.Fatalf("baseline response was changed by shadow at request %d: status=%d action=%q", i, response.Code, response.Header().Get("X-Policy-Action"))
+		}
+	}
+	last := recorder.Events()[21]
+	if last.Decision.Version != "policy-v1" || last.ShadowDecision == nil || last.ShadowDecision.Version != "policy-v2" {
+		t.Fatalf("versioned decisions not recorded: %+v", last)
+	}
+	if last.ShadowDecision.Action == last.Decision.Action {
+		t.Fatalf("test did not produce a policy disagreement: %+v", last)
 	}
 }
 

@@ -1,4 +1,4 @@
-.PHONY: test race vet benchmark demo replay cost console check
+.PHONY: test race vet benchmark demo experiment replay cost console operations check
 
 test:
 	go test ./...
@@ -15,6 +15,9 @@ benchmark:
 demo:
 	go run ./cmd/demo
 
+experiment:
+	go run ./cmd/experiment
+
 replay:
 	go run ./cmd/replay
 
@@ -23,5 +26,8 @@ cost:
 
 console:
 	go run ./cmd/console
+
+operations:
+	go run ./cmd/operations
 
 check: vet test race

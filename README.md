@@ -22,6 +22,8 @@ answer several questions at once:
 - What evidence will an analyst see before introducing user friction?
 - How do thresholds change false positives and missed abuse?
 - What happens when telemetry, state, or a detector is unavailable?
+- What does a candidate policy change on the exact same event stream?
+- Can review, appeals, and user-friction costs sustain the intervention?
 
 This repository makes those decisions executable and reviewable under one
 explicit assumption: the defender can observe server-side HTTP and marketplace
@@ -44,6 +46,10 @@ claims about any production platform.
 | Error cost | A false positive that adds friction to a legitimate user is assumed to cost more than one missed suspicious request. | Quantify harm by endpoint, intervention, user segment, and abuse outcome. |
 | Data and scale | Raw request metadata should have short retention; traffic volume, burst shape, review capacity, and infrastructure cost are unknown. | Measure the real workload and establish purpose-specific retention and aggregation. |
 | Evaluation | Synthetic profiles and exact labels are sufficient to test mechanics and known hypotheses, but not effectiveness. Score 60 is a demonstration threshold, not a calibrated production threshold. | Evaluate reviewed outcomes with temporal/account holdouts, observed base rates, ambiguity, drift, and appeal data. |
+| Shadow policy | `policy-v1` controls the HTTP response; `policy-v2` receives the same observation and is recorded only as a counterfactual. Candidate sensitivity and cross-network correlation are hypotheses, not approved policy. | Build a governed registry, assignment, holdout, exposure, rollback, and last-known-good process. |
+| Adversarial testing | Ten bounded synthetic scenarios are enough to expose known failure modes such as jitter, cover traffic, identifier rotation, and short bursts. | Red-team observed abuse journeys continuously without turning production telemetry into an offensive automation asset. |
+| Operations model | Daily accounts are divided into bot/legitimate populations. Recall and FPR are account-level rates; intervention, review referral, challenge completion, and appeals are separate stages. | Reconcile identities, windows, repeated flags, prioritization, queue age, and outcome maturity against actual systems. |
+| Economics | Harm, user-friction, and analyst costs are user-entered illustrative units for scenario comparison. | Agree on a harm taxonomy and measure support, accessibility, retention, transaction, and reviewer costs. |
 
 The fuller [assumptions register](docs/assumptions.md) pairs each hypothesis with
 a validation step. The [threat model](docs/threat-model.md) defines the explicit
@@ -70,12 +76,49 @@ These are deterministic acceptance-test results, **not an estimate of
 production accuracy**. Real calibration requires reviewed outcomes, temporal
 holdouts, base-rate-aware precision, shadow deployment, and appeal data.
 
+## Adversarial frontier and shadow policy
+
+The v1.1 experiment runner sends each of ten deterministic populations through
+`policy-v1` and the shadow-only `policy-v2`. It varies timing jitter, velocity,
+session duration, cover traffic, device/network rotation, coordinated cluster
+size, short bursts, and legitimate power-user intensity.
+
+```sh
+go run ./cmd/experiment
+```
+
+The output intentionally contains wins, misses, and policy disagreements. It
+reports threshold curves, detection delay, bot orders before detection,
+projected precision at 0.1%, 1%, and 5% prevalence, and estimated review cases
+per 100K accounts. Generated JSON, CSV, and Markdown live under
+`artifacts/experiment/` and remain uncommitted.
+
+`policy-v2` is not presented as “the answer.” It is a concrete example of how
+to test a more sensitive policy without changing user-facing enforcement.
+
+## Anti-Abuse Operations Lab
+
+Detector accuracy is only one input to a viable program. A separate interactive
+simulator converts account volume, prevalence, recall/FPR, intervention
+coverage, challenge completion, review capacity, appeals, and unit economics
+into daily operating outcomes.
+
+```sh
+go run ./cmd/operations
+```
+
+Open <http://127.0.0.1:8082>. The summary prioritizes three KPIs: harm prevented,
+legitimate friction per 10K accounts, and review-capacity utilization. All
+inputs are visible, formulas are documented, and preset thresholds/costs are
+explicitly illustrative rather than Sony or PlayStation claims.
+
 ## Architecture
 
 ```mermaid
 flowchart LR
     S[Deterministic traffic simulator] -->|HTTP| A[Mock marketplace API]
     A --> P[Request-time policy]
+    P -. same observation .-> SP[Shadow policy]
     P --> D{Decision}
     D -->|allow / observe| R[Response]
     D -->|throttle / challenge / deny| R
@@ -87,6 +130,7 @@ flowchart LR
     C --> U[Truth-blind analyst console]
     E --> U
     T[Separate simulator truth] --> Q
+    Q --> O[Operations scenario model]
 ```
 
 The online path uses 64 account-keyed shards and bounded state. The offline path
@@ -127,6 +171,12 @@ go run ./cmd/replay -threshold 40
 # Explore a configurable telemetry cost envelope
 go run ./cmd/cost -rps 10000 -retention-days 7
 
+# Stress both policy versions and generate experiment artifacts
+go run ./cmd/experiment
+
+# Explore harm, user-friction, review, and appeal scenarios
+go run ./cmd/operations
+
 # Run the standalone marketplace API and /metrics endpoint
 go run ./cmd/api
 
@@ -160,10 +210,14 @@ to the separate labels.
 | `cmd/console` | Serve the analyst investigation experience |
 | `cmd/replay` | Re-evaluate persisted evidence |
 | `cmd/cost` | Model traffic, retention, storage, and policy CPU |
+| `cmd/experiment` | Run adversarial scenarios and compare versioned policies |
+| `cmd/operations` | Serve the interactive anti-abuse operations simulator |
 | `internal/policy` | Explainable request-time scoring and enforcement |
 | `internal/behavior` | Longer-window features and entity correlation |
 | `internal/simulator` | Reproducible human and automation profiles |
 | `internal/evaluation` | Confusion matrix and detection-delay reporting |
+| `internal/experiment` | Evasion matrix, threshold/base-rate projections, and reports |
+| `internal/operations` | KPI model, presets, sensitivity table, and dashboard |
 | `internal/console` | Truth-blind queue, evidence timeline, and audit UI |
 
 ## Engineering choices
@@ -189,7 +243,9 @@ to the separate labels.
 - JSONL is used for inspectable demo persistence, not storage efficiency.
 - The local analyst console has no authentication or durable case store.
 - Policies have not been calibrated against reviewed real-world outcomes.
-- Multi-instance state routing and policy version rollout are not implemented.
+- Shadow comparison is local; durable assignment, policy registry, exposure
+  logging, multi-instance state routing, and production rollback are not implemented.
+- Operations inputs and sensitivity curves are illustrative assumptions, not forecasts.
 
 The production path would begin with telemetry discovery and shadow evaluation,
 then add durable delivery, governed policy versions, authenticated case
@@ -201,6 +257,8 @@ management, accessibility review, staged interventions, and rollback criteria.
 - [Threat model](docs/threat-model.md)
 - [Architecture](docs/architecture.md)
 - [Evaluation methodology](docs/evaluation.md)
+- [KPI framework and formulas](docs/kpi-framework.md)
+- [30/60/90-day program plan](docs/30-60-90-plan.md)
 - [Assumptions register](docs/assumptions.md)
 - [Privacy and responsible enforcement](docs/privacy.md)
 - [Operational model](docs/operations.md)

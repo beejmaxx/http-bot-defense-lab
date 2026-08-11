@@ -15,6 +15,12 @@ environment. Each is configurable or paired with a validation plan.
 | Precision | False-positive cost is substantially higher than a missed request | Quantify user harm and abuse loss by intervention |
 | Retention | Raw request metadata should have a short lifetime | Establish purpose, regional policy, and aggregate requirements |
 | Scale | Unknown | Replay at measured traffic distributions and burst factors |
+| Shadow semantics | A candidate can receive the same observation without affecting the response | Verify assignment, exposure logging, state isolation, and counterfactual integrity |
+| Adversarial suite | A bounded synthetic matrix exposes implementation blind spots, not unknown production efficacy | Derive tests from reviewed incidents and repeat as behavior adapts |
+| Operations unit | One account is counted once in a one-day modeled population | Define identity/window deduplication and repeat-intervention semantics |
+| Review flow | A configurable share of flags enters review independently of automated intervention | Map actual prioritization, routing, service levels, and case complexity |
+| Challenge | Legitimate completion and bot stop rates can be modeled separately | Measure completion, abandonment, accessibility, support contact, and bypass by intervention |
+| Economics | Constant per-account harm and friction values support relative comparisons | Replace with abuse- and segment-specific observed outcome distributions |
 
 Unknown production costs are modeled rather than guessed. Later phases will
 report CPU time, allocated bytes, event size, and derived cost per million

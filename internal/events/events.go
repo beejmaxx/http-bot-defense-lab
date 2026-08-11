@@ -12,6 +12,7 @@ import (
 )
 
 type Decision struct {
+	Version string   `json:"version,omitempty"`
 	Action  string   `json:"action"`
 	Score   int      `json:"score"`
 	Reasons []string `json:"reasons,omitempty"`
@@ -20,17 +21,18 @@ type Decision struct {
 // Request is the server-observable, privacy-minimized audit contract.
 // It intentionally contains no simulator label.
 type Request struct {
-	RequestID     string    `json:"request_id"`
-	At            time.Time `json:"at"`
-	AccountID     string    `json:"account_id"`
-	SessionID     string    `json:"session_id"`
-	DeviceID      string    `json:"device_id"`
-	NetworkID     string    `json:"network_id"`
-	Method        string    `json:"method"`
-	Endpoint      string    `json:"endpoint"`
-	Status        int       `json:"status"`
-	LatencyMicros int64     `json:"latency_micros"`
-	Decision      Decision  `json:"decision"`
+	RequestID      string    `json:"request_id"`
+	At             time.Time `json:"at"`
+	AccountID      string    `json:"account_id"`
+	SessionID      string    `json:"session_id"`
+	DeviceID       string    `json:"device_id"`
+	NetworkID      string    `json:"network_id"`
+	Method         string    `json:"method"`
+	Endpoint       string    `json:"endpoint"`
+	Status         int       `json:"status"`
+	LatencyMicros  int64     `json:"latency_micros"`
+	Decision       Decision  `json:"decision"`
+	ShadowDecision *Decision `json:"shadow_decision,omitempty"`
 }
 
 type Truth struct {

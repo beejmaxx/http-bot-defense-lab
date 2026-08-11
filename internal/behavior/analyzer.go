@@ -14,10 +14,11 @@ import (
 )
 
 const (
-	ReasonOrderActionDominance = "ORDER_ACTION_DOMINANCE"
-	ReasonLongActiveSession    = "LONG_ACTIVE_SESSION"
-	ReasonCoordinatedActions   = "COORDINATED_ACTIONS"
-	ReasonDeviceAccountFanout  = "DEVICE_ACCOUNT_FANOUT"
+	ReasonOrderActionDominance     = "ORDER_ACTION_DOMINANCE"
+	ReasonLongActiveSession        = "LONG_ACTIVE_SESSION"
+	ReasonCoordinatedActions       = "COORDINATED_ACTIONS"
+	ReasonDeviceAccountFanout      = "DEVICE_ACCOUNT_FANOUT"
+	ReasonCrossNetworkCoordination = "CROSS_NETWORK_COORDINATION"
 )
 
 type Config struct {
@@ -28,6 +29,20 @@ type Config struct {
 	SynchronizedActions      int
 	SynchronizationTolerance time.Duration
 	DeviceAccountFanout      int
+	CrossNetworkCoordination bool
+	CrossNetworkMinPeers     int
+}
+
+// CandidateConfig enables a shadow-only hypothesis for highly synchronized
+// accounts even when device and network identifiers rotate. Requiring two
+// correlated peers prevents a single coincidental pair from contributing.
+func CandidateConfig() Config {
+	config := DefaultConfig()
+	config.MinimumLongSessionEvents = 45
+	config.LongSession = 20 * time.Minute
+	config.CrossNetworkCoordination = true
+	config.CrossNetworkMinPeers = 2
+	return config
 }
 
 func DefaultConfig() Config {
@@ -105,6 +120,10 @@ func Analyze(requests []events.Request, config Config) []Assessment {
 	}
 
 	coordinated := coordinatedAccounts(stats, networkAccounts, config)
+	crossNetwork := map[string]bool{}
+	if config.CrossNetworkCoordination {
+		crossNetwork = crossNetworkCoordinatedAccounts(stats, config)
+	}
 	result := make([]Assessment, 0, len(stats))
 	for accountID, current := range stats {
 		assessment := Assessment{
@@ -126,6 +145,10 @@ func Analyze(requests []events.Request, config Config) []Assessment {
 			assessment.Score += 45
 			assessment.Reasons = append(assessment.Reasons, ReasonCoordinatedActions)
 		}
+		if crossNetwork[accountID] && !coordinated[accountID] {
+			assessment.Score += 45
+			assessment.Reasons = append(assessment.Reasons, ReasonCrossNetworkCoordination)
+		}
 		assessment.NetworkAccounts = maximumFanout(current.networkIDs, networkAccounts)
 		assessment.DeviceAccounts = maximumFanout(current.deviceIDs, deviceAccounts)
 		if assessment.DeviceAccounts >= config.DeviceAccountFanout {
@@ -139,6 +162,33 @@ func Analyze(requests []events.Request, config Config) []Assessment {
 		result = append(result, assessment)
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].AccountID < result[j].AccountID })
+	return result
+}
+
+func crossNetworkCoordinatedAccounts(stats map[string]*accountStats, config Config) map[string]bool {
+	peers := make(map[string]int)
+	accounts := make([]string, 0, len(stats))
+	for accountID := range stats {
+		accounts = append(accounts, accountID)
+		sort.Slice(stats[accountID].orderTimes, func(i, j int) bool {
+			return stats[accountID].orderTimes[i].Before(stats[accountID].orderTimes[j])
+		})
+	}
+	sort.Strings(accounts)
+	for i := 0; i < len(accounts); i++ {
+		for j := i + 1; j < len(accounts); j++ {
+			if synchronizedCount(stats[accounts[i]].orderTimes, stats[accounts[j]].orderTimes, config.SynchronizationTolerance) >= config.SynchronizedActions {
+				peers[accounts[i]]++
+				peers[accounts[j]]++
+			}
+		}
+	}
+	result := make(map[string]bool)
+	for accountID, count := range peers {
+		if count >= config.CrossNetworkMinPeers {
+			result[accountID] = true
+		}
+	}
 	return result
 }
 

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anti-Abuse Operations Lab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07101f;
+      --panel: #0d192b;
+      --panel-2: #111f34;
+      --line: #243651;
+      --text: #f4f8ff;
+      --muted: #9fb0c8;
+      --blue: #55a7ff;
+      --cyan: #48d9cf;
+      --green: #54d68b;
+      --amber: #f8bf5b;
+      --red: #ff7a8a;
+      --radius: 16px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(circle at 80% -10%, #15335c 0, transparent 35%), var(--bg); color: var(--text); }
+    a { color: inherit; }
+    .shell { max-width: 1540px; margin: 0 auto; padding: 28px; }
+    header { display: flex; justify-content: space-between; gap: 30px; align-items: flex-start; margin-bottom: 24px; }
+    .eyebrow { color: var(--cyan); font-size: 12px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+    h1 { font-size: clamp(30px, 4vw, 50px); line-height: 1; margin: 9px 0 12px; letter-spacing: -.04em; }
+    header p { color: var(--muted); max-width: 730px; margin: 0; line-height: 1.55; }
+    .badge { flex: none; border: 1px solid #375477; background: #10233e; border-radius: 999px; padding: 9px 13px; color: #bcd9ff; font-size: 12px; font-weight: 700; }
+    .workspace { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 22px; align-items: start; }
+    .panel { background: linear-gradient(145deg, rgba(17,31,52,.98), rgba(11,23,40,.98)); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 18px 60px rgba(0,0,0,.22); }
+    .controls { position: sticky; top: 20px; padding: 20px; max-height: calc(100vh - 40px); overflow: auto; }
+    .controls h2, .section h2 { margin: 0; font-size: 18px; }
+    .controls .intro { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 8px 0 16px; }
+    .presets { display: grid; gap: 7px; margin-bottom: 20px; }
+    .preset { display: block; text-decoration: none; border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; background: #0b1728; }
+    .preset:hover, .preset.active { border-color: var(--blue); background: #122947; }
+    .preset strong { display: block; text-transform: capitalize; font-size: 13px; }
+    .preset span { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
+    fieldset { border: 0; border-top: 1px solid var(--line); padding: 16px 0 0; margin: 0 0 16px; }
+    legend { padding: 0 9px 0 0; color: #cfe2ff; font-weight: 800; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+    label { display: block; margin-bottom: 11px; color: var(--muted); font-size: 12px; }
+    label span { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    input { width: 100%; background: #071321; border: 1px solid #2a3c58; border-radius: 8px; padding: 9px 10px; color: var(--text); font: inherit; }
+    input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+    button { width: 100%; border: 0; border-radius: 10px; padding: 12px; background: linear-gradient(135deg, #2275df, #32a5e8); color: white; font-weight: 800; cursor: pointer; }
+    .results { min-width: 0; }
+    .scenario-bar { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 14px 16px; margin-bottom: 14px; }
+    .scenario-bar strong { text-transform: capitalize; }
+    .scenario-bar span { color: var(--muted); font-size: 12px; }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .card { padding: 17px; min-height: 145px; }
+    .card .label { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .card .value { font-size: clamp(25px, 3vw, 37px); font-weight: 850; letter-spacing: -.04em; margin: 12px 0 8px; }
+    .card .detail { color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .signal { width: 8px; height: 8px; display: inline-block; border-radius: 50%; margin-right: 6px; background: currentColor; }
+    .good { color: var(--green) !important; }
+    .warn { color: var(--amber) !important; }
+    .bad { color: var(--red) !important; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; margin-bottom: 14px; }
+    .section { padding: 20px; }
+    .section-head { display: flex; justify-content: space-between; gap: 15px; align-items: baseline; margin-bottom: 19px; }
+    .section-head p { margin: 0; color: var(--muted); font-size: 12px; }
+    .bar-row { margin-bottom: 16px; }
+    .bar-label { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; margin-bottom: 7px; }
+    .bar-label span:first-child { color: var(--muted); }
+    .track { height: 11px; background: #071220; border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; width: calc(var(--value) * 1%); background: linear-gradient(90deg, var(--blue), var(--cyan)); border-radius: inherit; min-width: 2px; }
+    .fill.muted { background: #536983; }
+    .fill.green { background: linear-gradient(90deg, #28b76d, var(--green)); }
+    .fill.red { background: linear-gradient(90deg, #cc5365, var(--red)); }
+    .capacity-meter { position: relative; padding-top: 5px; }
+    .capacity-meter .track { height: 18px; overflow: visible; background: #071220; }
+    .capacity-meter .fill { max-width: 100%; }
+    .capacity-meter .limit { position: absolute; right: 0; top: 0; height: 28px; width: 2px; background: white; opacity: .8; }
+    .capacity-note { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 10px; }
+    .economics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .economic { background: #0a1627; border: 1px solid #1d304b; border-radius: 11px; padding: 13px; }
+    .economic span { display: block; color: var(--muted); font-size: 11px; }
+    .economic strong { display: block; font-size: 20px; margin-top: 5px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; text-align: right; padding: 0 10px 11px; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    td { border-top: 1px solid #1d304b; padding: 12px 10px; text-align: right; }
+    tr.input-row { background: rgba(85,167,255,.06); }
+    .assumption { border-left: 3px solid var(--amber); background: #181a24; color: #cad4e3; padding: 13px 15px; font-size: 12px; line-height: 1.5; margin-top: 14px; border-radius: 0 9px 9px 0; }
+    .flow { display: grid; grid-template-columns: repeat(4,1fr); align-items: center; gap: 8px; margin: 8px 0 18px; }
+    .flow-step { text-align: center; position: relative; padding: 12px 8px; background: #091525; border: 1px solid #213550; border-radius: 10px; }
+    .flow-step:not(:last-child)::after { content: "→"; color: var(--muted); position: absolute; right: -14px; top: 32%; z-index: 2; }
+    .flow-step strong { display: block; font-size: 19px; }
+    .flow-step span { color: var(--muted); font-size: 10px; }
+    footer { color: var(--muted); font-size: 11px; padding: 18px 3px 5px; line-height: 1.5; }
+    @media (max-width: 1120px) { .cards { grid-template-columns: repeat(2, 1fr); } .workspace { grid-template-columns: 290px minmax(0,1fr); } }
+    @media (max-width: 820px) { .shell { padding: 18px; } header { display: block; } .badge { display: inline-block; margin-top: 16px; } .workspace { display: flex; flex-direction: column; } .results { order: 1; width: 100%; } .controls { order: 2; width: 100%; position: static; max-height: none; margin-top: 16px; } .grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 520px) { .shell { padding: 12px; } .cards { grid-template-columns: 1fr; } .scenario-bar { align-items: flex-start; flex-direction: column; } .flow { grid-template-columns: 1fr 1fr; } .flow-step:nth-child(2)::after { display: none; } }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div>
+      <div class="eyebrow">Scenario simulator · HTTP abuse defense</div>
+      <h1>Anti-Abuse Operations Lab</h1>
+      <p>Translate detector performance into daily user impact, bot harm, review demand, appeals, and cost. Every number below is derived from the visible inputs—not a claim about a production platform.</p>
+    </div>
+    <div class="badge">Synthetic scenario · decision aid only</div>
+  </header>
+
+  <div class="workspace">
+    <aside class="panel controls">
+      <h2>Scenario inputs</h2>
+      <p class="intro">Use a preset, then change one assumption at a time. Percent fields use 0–100 values.</p>
+      <nav class="presets" aria-label="Scenario presets">
+        {{range .Presets}}
+        <a class="preset {{if eq $.ActivePreset .Name}}active{{end}}" href="{{.URL}}"><strong>{{.Name}}</strong><span>{{.Description}}</span></a>
+        {{end}}
+      </nav>
+      <form method="get" action="/">
+        <fieldset>
+          <legend>Population + detector</legend>
+          <label><span>Daily active accounts <small>accounts</small></span><input name="daily_accounts" type="number" min="0" step="1000" value="{{input .Inputs.DailyAccounts}}"></label>
+          <label><span>Bot prevalence <small>%</small></span><input name="bot_prevalence" type="number" min="0" max="100" step="0.01" value="{{rateInput .Inputs.BotPrevalence}}"></label>
+          <label><span>Detector recall <small>%</small></span><input name="detector_recall" type="number" min="0" max="100" step="0.1" value="{{rateInput .Inputs.DetectorRecall}}"></label>
+          <label><span>False-positive rate <small>%</small></span><input name="false_positive_rate" type="number" min="0" max="100" step="0.01" value="{{rateInput .Inputs.FalsePositiveRate}}"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Intervention</legend>
+          <label><span>Flagged accounts challenged <small>%</small></span><input name="intervention_coverage" type="number" min="0" max="100" step="1" value="{{rateInput .Inputs.InterventionCoverage}}"></label>
+          <label><span>Challenged bots stopped <small>%</small></span><input name="bot_stop_rate" type="number" min="0" max="100" step="1" value="{{rateInput .Inputs.BotStopRate}}"></label>
+          <label><span>Legitimate completion <small>%</small></span><input name="legit_completion" type="number" min="0" max="100" step="1" value="{{rateInput .Inputs.LegitChallengeCompletion}}"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Review + appeals</legend>
+          <label><span>Flags referred to review <small>%</small></span><input name="review_referral" type="number" min="0" max="100" step="1" value="{{rateInput .Inputs.ReviewReferralRate}}"></label>
+          <label><span>Analyst capacity <small>cases/day</small></span><input name="analyst_capacity" type="number" min="0" step="10" value="{{input .Inputs.AnalystCapacity}}"></label>
+          <label><span>Minutes per case <small>minutes</small></span><input name="minutes_per_case" type="number" min="0" step="0.5" value="{{input .Inputs.MinutesPerCase}}"></label>
+          <label><span>Starting backlog <small>cases</small></span><input name="starting_backlog" type="number" min="0" step="10" value="{{input .Inputs.StartingBacklog}}"></label>
+          <label><span>Appeal rate <small>%</small></span><input name="appeal_rate" type="number" min="0" max="100" step="1" value="{{rateInput .Inputs.AppealRate}}"></label>
+          <label><span>Appeals overturned <small>%</small></span><input name="appeal_overturn" type="number" min="0" max="100" step="1" value="{{rateInput .Inputs.AppealOverturnRate}}"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Illustrative unit economics</legend>
+          <label><span>Harm per bot account <small>$</small></span><input name="harm_per_bot" type="number" min="0" step="1" value="{{input .Inputs.HarmPerBotAccount}}"></label>
+          <label><span>Cost per affected user <small>$</small></span><input name="false_positive_cost" type="number" min="0" step="1" value="{{input .Inputs.FalsePositiveUnitCost}}"></label>
+          <label><span>Analyst hourly cost <small>$</small></span><input name="analyst_hourly_cost" type="number" min="0" step="1" value="{{input .Inputs.AnalystHourlyCost}}"></label>
+        </fieldset>
+        <button type="submit">Recalculate scenario</button>
+      </form>
+    </aside>
+
+    <main class="results">
+      <div class="panel scenario-bar">
+        <div><strong>{{if eq .ActivePreset "custom"}}Custom scenario{{else}}{{.ActivePreset}} scenario{{end}}</strong> <span>· {{number .Inputs.DailyAccounts}} active accounts/day · {{ratePercent .Inputs.BotPrevalence}} assumed bots</span></div>
+        <span>Account-level model · one-day flow</span>
+      </div>
+
+      <section class="cards" aria-label="Primary KPIs">
+        <article class="panel card">
+          <div class="label">Harm prevented</div>
+          <div class="value {{outcomeClass .Outputs.HarmPreventedRate}}">{{percent .Outputs.HarmPreventedRate}}</div>
+          <div class="detail"><span class="signal {{outcomeClass .Outputs.HarmPreventedRate}}"></span>{{number .Outputs.BotsStopped}} of {{number .Outputs.BotAccounts}} assumed bot accounts stopped</div>
+        </article>
+        <article class="panel card">
+          <div class="label">Legitimate friction / 10K</div>
+          <div class="value {{frictionClass .Outputs.LegitimateFrictionPer10K}}">{{decimal .Outputs.LegitimateFrictionPer10K}}</div>
+          <div class="detail"><span class="signal {{frictionClass .Outputs.LegitimateFrictionPer10K}}"></span>{{number .Outputs.LegitimateUsersAffected}} legitimate accounts challenged/day</div>
+        </article>
+        <article class="panel card">
+          <div class="label">Daily review queue delta</div>
+          <div class="value {{capacityClass .Outputs.CapacityUtilization}}">{{signedNumber .Outputs.DailyQueueDelta}}</div>
+          <div class="detail"><span class="signal {{capacityClass .Outputs.CapacityUtilization}}"></span>{{percent .Outputs.CapacityUtilization}} of daily analyst capacity</div>
+        </article>
+        <article class="panel card">
+          <div class="label">Illustrative net value</div>
+          <div class="value {{valueClass .Outputs.NetValue}}">{{signedMoney .Outputs.NetValue}}</div>
+          <div class="detail"><span class="signal {{valueClass .Outputs.NetValue}}"></span>Prevented harm less user-friction and review costs</div>
+        </article>
+      </section>
+
+      <div class="grid-2">
+        <section class="panel section">
+          <div class="section-head"><h2>Bot intervention funnel</h2><p>Accounts per day</p></div>
+          <div class="flow">
+            <div class="flow-step"><strong>{{number .Outputs.BotAccounts}}</strong><span>assumed bots</span></div>
+            <div class="flow-step"><strong>{{number .Outputs.DetectedBots}}</strong><span>detected</span></div>
+            <div class="flow-step"><strong>{{number .Outputs.BotsStopped}}</strong><span>stopped</span></div>
+            <div class="flow-step"><strong>{{number .Outputs.BotsNotStopped}}</strong><span>not stopped</span></div>
+          </div>
+          <div class="bar-row"><div class="bar-label"><span>Detected</span><strong>{{number .Outputs.DetectedBots}}</strong></div><div class="track"><div class="fill" style="--value:{{bar .Outputs.DetectedBots .Outputs.BotAccounts}}"></div></div></div>
+          <div class="bar-row"><div class="bar-label"><span>Stopped</span><strong>{{number .Outputs.BotsStopped}}</strong></div><div class="track"><div class="fill green" style="--value:{{bar .Outputs.BotsStopped .Outputs.BotAccounts}}"></div></div></div>
+          <div class="bar-row"><div class="bar-label"><span>Missed by detector</span><strong>{{number .Outputs.MissedBots}}</strong></div><div class="track"><div class="fill red" style="--value:{{bar .Outputs.MissedBots .Outputs.BotAccounts}}"></div></div></div>
+        </section>
+
+        <section class="panel section">
+          <div class="section-head"><h2>Review capacity</h2><p>{{number .Outputs.AnalystHours}} analyst-hours used</p></div>
+          <div class="bar-label"><span>Incoming referrals</span><strong>{{number .Outputs.IncomingReviewCases}} / {{number .Inputs.AnalystCapacity}}</strong></div>
+          <div class="capacity-meter"><div class="track"><div class="fill {{capacityClass .Outputs.CapacityUtilization}}" style="--value:{{bar .Outputs.IncomingReviewCases .Inputs.AnalystCapacity}}"></div></div><div class="limit"></div></div>
+          <div class="capacity-note"><span>0 cases</span><span>daily capacity</span></div>
+          <div class="economics" style="margin-top:22px">
+            <div class="economic"><span>Reviewed today</span><strong>{{number .Outputs.ReviewedCases}}</strong></div>
+            <div class="economic"><span>Ending backlog</span><strong>{{number .Outputs.EndingBacklog}}</strong></div>
+            <div class="economic"><span>Backlog days</span><strong>{{decimal .Outputs.BacklogDays}}</strong></div>
+            <div class="economic"><span>Review cost</span><strong>{{money .Outputs.ReviewCost}}</strong></div>
+          </div>
+          <div class="assumption">Review is modeled as a referral stream separate from automated intervention. A production workflow must specify priority, service-level objectives, and whether review gates or audits enforcement.</div>
+        </section>
+      </div>
+
+      <div class="grid-2">
+        <section class="panel section">
+          <div class="section-head"><h2>Legitimate-user guardrails</h2><p>Daily outcomes</p></div>
+          <div class="bar-row"><div class="bar-label"><span>Incorrectly flagged</span><strong>{{number .Outputs.FlaggedLegitimate}}</strong></div><div class="track"><div class="fill muted" style="--value:{{bar .Outputs.FlaggedLegitimate .Outputs.LegitimateAccounts}}"></div></div></div>
+          <div class="bar-row"><div class="bar-label"><span>Challenged</span><strong>{{number .Outputs.LegitimateUsersAffected}}</strong></div><div class="track"><div class="fill" style="--value:{{bar .Outputs.LegitimateUsersAffected .Outputs.FlaggedLegitimate}}"></div></div></div>
+          <div class="bar-row"><div class="bar-label"><span>Unable to complete</span><strong>{{number .Outputs.LegitimateUnableToComplete}}</strong></div><div class="track"><div class="fill red" style="--value:{{bar .Outputs.LegitimateUnableToComplete .Outputs.LegitimateUsersAffected}}"></div></div></div>
+          <div class="economics">
+            <div class="economic"><span>Appeals</span><strong>{{number .Outputs.Appeals}}</strong></div>
+            <div class="economic"><span>Overturned</span><strong>{{number .Outputs.AppealsOverturned}}</strong></div>
+          </div>
+        </section>
+
+        <section class="panel section">
+          <div class="section-head"><h2>Value ledger</h2><p>Illustrative monetary units</p></div>
+          <div class="economics">
+            <div class="economic"><span>Potential bot harm</span><strong>{{money .Outputs.PotentialHarm}}</strong></div>
+            <div class="economic"><span>Harm prevented</span><strong class="good">{{money .Outputs.HarmPrevented}}</strong></div>
+            <div class="economic"><span>Residual harm</span><strong>{{money .Outputs.ResidualHarm}}</strong></div>
+            <div class="economic"><span>User-friction cost</span><strong class="bad">{{money .Outputs.FalsePositiveCost}}</strong></div>
+          </div>
+          <div class="assumption">Dollar inputs are placeholders for comparing scenarios, not ROI claims. Replace them with an agreed harm taxonomy, support cost, retention impact, and platform-specific economics.</div>
+        </section>
+      </div>
+
+      <section class="panel section">
+        <div class="section-head"><h2>Illustrative threshold sensitivity</h2><p>Directionality around the input point—not fitted detector performance</p></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Threshold posture</th><th>Recall</th><th>FPR</th><th>Harm prevented</th><th>Legit friction / 10K</th><th>Queue delta/day</th></tr></thead>
+            <tbody>
+              {{range .Sensitivity}}
+              <tr class="{{if eq .Label "60 · input"}}input-row{{end}}"><td>{{.Label}}</td><td>{{percent .Recall}}</td><td>{{ratePercent .FalsePositiveRate}}</td><td>{{percent .HarmPreventedRate}}</td><td>{{decimal .LegitimateFrictionPer10K}}</td><td>{{signedNumber .DailyQueueDelta}}</td></tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+        <div class="assumption">The sensitivity curve applies explicit multipliers to the entered recall and false-positive rate. Replace it with observed threshold pairs from shadow replay before making a launch decision.</div>
+      </section>
+      <footer>Primary outcomes: harm prevented, legitimate friction, and queue sustainability. Guardrails: false-positive rate, challenge completion, and appeal overturn. All calculations are deterministic and documented in <code>docs/kpi-framework.md</code>.</footer>
+    </main>
+  </div>
+</div>
+</body>
+</html>

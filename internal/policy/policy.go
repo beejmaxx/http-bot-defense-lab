@@ -42,6 +42,7 @@ type Decision struct {
 }
 
 type Config struct {
+	Version              string
 	RateWindow           time.Duration
 	HighRequestCount     int
 	ExtremeOrderCount    int
@@ -60,6 +61,7 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{
+		Version:              "policy-v1",
 		RateWindow:           10 * time.Second,
 		HighRequestCount:     24,
 		ExtremeOrderCount:    12,
@@ -75,6 +77,19 @@ func DefaultConfig() Config {
 		MaxSamplesPerAccount: 512,
 		Shards:               64,
 	}
+}
+
+// CandidateConfig is a shadow-only policy proposal. It is intentionally more
+// sensitive than v1 so that replay can quantify both incremental detection and
+// legitimate-user impact before anyone considers enforcement.
+func CandidateConfig() Config {
+	config := DefaultConfig()
+	config.Version = "policy-v2"
+	config.HighRequestCount = 20
+	config.ExtremeOrderCount = 10
+	config.PeriodicityMaxCV = 0.14
+	config.ContinuousSession = 45 * time.Minute
+	return config
 }
 
 type sample struct {
@@ -101,6 +116,9 @@ type Engine struct {
 }
 
 func New(config Config) *Engine {
+	if config.Version == "" {
+		config.Version = "unversioned"
+	}
 	if config.Shards <= 0 {
 		config.Shards = 64
 	}
@@ -110,6 +128,8 @@ func New(config Config) *Engine {
 	}
 	return engine
 }
+
+func (e *Engine) Version() string { return e.config.Version }
 
 func (e *Engine) Evaluate(observation Observation) Decision {
 	if observation.AccountID == "" || observation.SessionID == "" {

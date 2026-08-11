@@ -37,7 +37,28 @@ Explain that the benchmark and storage envelope are local assumptions, not
 claims about production. Use them to ask which latency, traffic, retention,
 review-capacity, and false-positive constraints are real.
 
-## 5. Close with the next experiment
+## 5. Stress the detector and compare a shadow policy
+
+```sh
+go run ./cmd/experiment
+```
+
+Show where both policies miss heavy jitter and cover traffic, where the
+candidate detects rotating coordinated accounts, and how many request/action
+disagreements it would introduce. Open `artifacts/experiment/report.md` if a
+reviewer wants the reproducible table.
+
+## 6. Turn detector metrics into an operating decision
+
+```sh
+go run ./cmd/operations
+```
+
+Open <http://127.0.0.1:8082>. Change bot prevalence, FPR, intervention coverage,
+and analyst capacity. Point out how low base rates and small FPR changes can
+dominate legitimate-user impact and queue demand.
+
+## 7. Close with the production experiment
 
 The next valuable step is shadow evaluation on reviewed historical outcomes,
 not a more elaborate synthetic classifier. Production truth should determine

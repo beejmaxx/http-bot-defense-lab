@@ -15,6 +15,7 @@ import (
 	clockpkg "github.com/beejmaxx/http-bot-defense-lab/internal/clock"
 	"github.com/beejmaxx/http-bot-defense-lab/internal/evaluation"
 	"github.com/beejmaxx/http-bot-defense-lab/internal/events"
+	"github.com/beejmaxx/http-bot-defense-lab/internal/policy"
 	"github.com/beejmaxx/http-bot-defense-lab/internal/simulator"
 )
 
@@ -40,8 +41,10 @@ func run(seed int64, outputDirectory string) error {
 		return err
 	}
 	server := api.New(api.Options{
-		Clock:    manualClock,
-		Recorder: events.NewMultiRecorder(memoryRecorder, jsonRecorder),
+		Clock:        manualClock,
+		Recorder:     events.NewMultiRecorder(memoryRecorder, jsonRecorder),
+		Policy:       policy.New(policy.DefaultConfig()),
+		ShadowPolicy: policy.New(policy.CandidateConfig()),
 	})
 	httpServer := httptest.NewServer(server.Handler())
 	defer httpServer.Close()
@@ -88,6 +91,7 @@ func run(seed int64, outputDirectory string) error {
 	printProfileSummary(combinedReport)
 	printThresholdSensitivity(recorded, scenario.Truth, assessments)
 	printActionSummary(recorded)
+	printShadowSummary(recorded)
 
 	if combinedReport.FalsePositive != 0 || combinedReport.FalseNegative != 0 {
 		return fmt.Errorf("vertical-slice acceptance gate failed: FP=%d FN=%d", combinedReport.FalsePositive, combinedReport.FalseNegative)
@@ -96,6 +100,23 @@ func run(seed int64, outputDirectory string) error {
 		return fmt.Errorf("verify event artifact: %w", err)
 	}
 	return nil
+}
+
+func printShadowSummary(recorded []events.Request) {
+	disagreements := 0
+	actionChanges := 0
+	for _, event := range recorded {
+		if event.ShadowDecision == nil {
+			continue
+		}
+		if event.Decision.Score != event.ShadowDecision.Score {
+			disagreements++
+		}
+		if event.Decision.Action != event.ShadowDecision.Action {
+			actionChanges++
+		}
+	}
+	fmt.Printf("\nShadow policy comparison:\n  score disagreements=%d action disagreements=%d\n", disagreements, actionChanges)
 }
 
 func printThresholdSensitivity(recorded []events.Request, truth []events.Truth, assessments []behavior.Assessment) {

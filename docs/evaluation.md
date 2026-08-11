@@ -40,3 +40,20 @@ clean to support such a claim.
 
 Average detection delay is reported because a precise detector that acts after
 the economic damage is complete may still be ineffective.
+
+## Adversarial and shadow-policy suite
+
+`go run ./cmd/experiment` runs ten deterministic populations through
+`policy-v1` and `policy-v2` on the same observations. The scenarios vary timing
+jitter, velocity, duration, cover traffic, device/network rotation, coordinated
+cluster size, short bursts, and legitimate power-user intensity.
+
+The generated report includes threshold sensitivity, policy disagreements,
+detection delay, bot orders completed before detection, and projected precision
+at 0.1%, 1%, and 5% assumed bot prevalence. JSON, CSV, and Markdown artifacts
+are written beneath `artifacts/experiment/`.
+
+`policy-v2` is a hypothesis, not an upgrade. It deliberately increases online
+sensitivity and tests cross-network schedule correlation. Some scenarios improve,
+some remain undetected, and every new disagreement would require reviewed
+outcomes before enforcement.

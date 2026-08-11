@@ -14,13 +14,20 @@ longer behavioral windows and correlates accounts through pseudonymous device
 and coarse network entities. A shared network alone never increases risk;
 coordinated action timing or other behavioral evidence must accompany it.
 
+The API can also evaluate a candidate policy against the identical observation.
+Only the baseline response is enforced; the candidate decision is attached to
+the audit event as a counterfactual `shadow_decision`. Offline experiments
+compare both request-time and asynchronous versions without using truth during
+scoring.
+
 ```text
 synthetic client
       |
       v
 marketplace HTTP API
       |
-      +--> bounded request-time state --> policy --> response
+      +--> bounded request-time state --> policy-v1 --> response
+      |                              \--> policy-v2 shadow decision
       |
       +--> append-only audit event
                     |
@@ -44,6 +51,11 @@ consistency and degradation semantics.
 Kafka, Kubernetes, Redis, and a model-serving framework are not included merely
 to decorate the architecture. Their value depends on measured traffic,
 ownership boundaries, recovery requirements, and the surrounding platform.
+
+The operations simulator is deliberately separate from detection. It converts
+assumed recall/FPR and product-operating inputs into user, harm, queue, appeal,
+and cost outcomes. This prevents a classifier score from being mistaken for a
+complete abuse program.
 
 ## Data separation
 
