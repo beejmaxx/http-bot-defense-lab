@@ -1,0 +1,51 @@
+{{define "queue.html"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Signal Review — Investigation queue</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0a1018; --panel:#111a25; --line:#263447; --text:#ecf3fa; --muted:#91a2b7; --cyan:#47d7d0; --orange:#ffb454; --red:#ff6b72; }
+    * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 ui-sans-serif,system-ui,sans-serif }
+    header,main { max-width:1180px; margin:auto; padding:24px } header { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line) }
+    a { color:inherit } .brand { font-weight:750; letter-spacing:.03em } .brand span { color:var(--cyan) } nav a { color:var(--muted); margin-left:20px; text-decoration:none }
+    .banner { border:1px solid #295261; background:#0d2933; color:#bdebf0; padding:12px 16px; border-radius:8px; margin-bottom:20px }
+    .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:22px } .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px }
+    .stat strong { display:block; font-size:26px; font-variant-numeric:tabular-nums } .stat span { color:var(--muted) }
+    h1 { font-size:24px; margin:0 0 6px } .sub { color:var(--muted); margin:0 0 20px }
+    table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden }
+    th,td { text-align:left; padding:13px 14px; border-bottom:1px solid var(--line); vertical-align:top } th { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.06em }
+    tbody tr:hover { background:#162232 } .score { display:inline-grid; place-items:center; width:42px; height:28px; border-radius:14px; font-weight:750 }
+    .score.critical { background:#4a1d25; color:#ffadb1 }.score.high { background:#493316; color:#ffd08b }.score.medium { background:#193e43; color:#8be9e5 }.score.low { background:#223044; color:#b8c6d8 }
+    .reasons { color:var(--muted); font-size:12px; max-width:430px } .action { text-transform:uppercase; color:var(--cyan); font-size:12px; letter-spacing:.06em }
+    .account-link { font-family:ui-monospace,SFMono-Regular,monospace; text-decoration:none } .account-link:hover { color:var(--cyan) }
+    @media (max-width:760px) { .stats { grid-template-columns:1fr 1fr } table { display:block; overflow:auto } header,main { padding:16px } }
+  </style>
+</head>
+<body>
+<header><div class="brand"><span>Signal</span> Review</div><nav><a href="/">Queue</a><a href="/audit">Action audit</a></nav></header>
+<main>
+  <div class="banner"><strong>Synthetic environment.</strong> This analyst view contains HTTP evidence and derived assessments, never simulator truth labels.</div>
+  <h1>Investigation queue</h1><p class="sub">Prioritized accounts with explainable signals and reversible interventions.</p>
+  <section class="stats">
+    <div class="stat"><strong>{{.TotalAccounts}}</strong><span>accounts observed</span></div>
+    <div class="stat"><strong>{{.QueueCount}}</strong><span>queued for attention</span></div>
+    <div class="stat"><strong>{{.HighRiskCount}}</strong><span>score ≥ 60</span></div>
+    <div class="stat"><strong>{{.RequestCount}}</strong><span>HTTP requests</span></div>
+  </section>
+  <table>
+    <thead><tr><th>Score</th><th>Account</th><th>Evidence</th><th>Activity</th><th>Recommendation</th></tr></thead>
+    <tbody>{{range .Accounts}}
+      <tr>
+        <td><span class="score {{riskClass .Score}}">{{.Score}}</span></td>
+        <td><a class="account-link" href="/accounts/{{.ID}}">{{.ID}}</a><div class="reasons">{{.ScoreSource}}</div></td>
+        <td><div class="reasons">{{join .Reasons " · "}}</div></td>
+        <td>{{.RequestCount}} requests<div class="reasons">active {{duration .ActiveDuration}}</div></td>
+        <td><div class="action">{{if .CurrentAction}}{{.CurrentAction}}{{else}}{{.RecommendedAction}}{{end}}</div></td>
+      </tr>
+    {{else}}<tr><td colspan="5">No accounts currently meet the review threshold.</td></tr>{{end}}</tbody>
+  </table>
+</main>
+</body></html>
+{{end}}

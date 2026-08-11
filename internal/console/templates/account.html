@@ -1,0 +1,40 @@
+{{define "account.html"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.ID}} — Signal Review</title>
+  <style>
+    :root { color-scheme:dark; --bg:#0a1018; --panel:#111a25; --line:#263447; --text:#ecf3fa; --muted:#91a2b7; --cyan:#47d7d0; --orange:#ffb454; --red:#ff6b72 }
+    * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 ui-sans-serif,system-ui,sans-serif } a { color:var(--cyan) }
+    header,main { max-width:1180px; margin:auto; padding:24px } header { border-bottom:1px solid var(--line) } .crumb { color:var(--muted); text-decoration:none }
+    .top { display:flex; justify-content:space-between; gap:24px; align-items:start; margin:24px 0 } h1 { font:700 25px ui-monospace,SFMono-Regular,monospace; margin:0 0 6px }.muted { color:var(--muted) }
+    .score { min-width:82px; padding:12px; text-align:center; border-radius:10px; background:#493316; color:#ffd08b }.score strong { display:block; font-size:28px }
+    .grid { display:grid; grid-template-columns:2fr 1fr; gap:18px }.panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:18px }
+    h2 { font-size:16px; margin:0 0 14px }.facts { display:grid; grid-template-columns:repeat(3,1fr); gap:12px }.fact span { display:block; color:var(--muted); font-size:12px }.fact strong { font-size:16px }
+    .chips { display:flex; flex-wrap:wrap; gap:8px }.chip { border:1px solid #355166; background:#142737; padding:5px 8px; border-radius:6px; font:12px ui-monospace,SFMono-Regular,monospace }
+    form label { display:block; color:var(--muted); margin:12px 0 5px } select,textarea { width:100%; background:#0b131d; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:9px } textarea { min-height:84px; resize:vertical }
+    button { margin-top:12px; border:0; background:var(--cyan); color:#061719; font-weight:750; border-radius:6px; padding:9px 13px; cursor:pointer }.warning { color:#ffd08b; font-size:12px }
+    table { width:100%; border-collapse:collapse } th,td { padding:9px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top } th { color:var(--muted); font-size:11px; text-transform:uppercase }.mono { font-family:ui-monospace,SFMono-Regular,monospace }.allow { color:#8fe0b0 }.challenge,.deny { color:#ff9da2 }
+    @media(max-width:850px){.grid{grid-template-columns:1fr}.facts{grid-template-columns:1fr 1fr}header,main{padding:16px}.timeline{overflow:auto}}
+  </style>
+</head>
+<body>
+<header><a class="crumb" href="/">← Investigation queue</a></header>
+<main>
+  <section class="top"><div><h1>{{.ID}}</h1><div class="muted">First seen {{timestamp .FirstSeen}} · Last seen {{timestamp .LastSeen}}</div></div><div class="score"><strong>{{.Score}}</strong>risk score</div></section>
+  <div class="grid"><div>
+    <section class="panel"><h2>Behavioral evidence</h2><div class="chips">{{range .Reasons}}<span class="chip">{{.}}</span>{{else}}<span class="muted">No elevated signals</span>{{end}}</div></section>
+    <section class="panel"><h2>Observed activity</h2><div class="facts">
+      <div class="fact"><span>Requests</span><strong>{{.RequestCount}}</strong></div><div class="fact"><span>Order actions</span><strong>{{.OrderCount}}</strong></div><div class="fact"><span>Active duration</span><strong>{{duration .ActiveDuration}}</strong></div>
+      <div class="fact"><span>Network fanout</span><strong>{{.NetworkAccounts}}</strong></div><div class="fact"><span>Device fanout</span><strong>{{.DeviceAccounts}}</strong></div><div class="fact"><span>Score source</span><strong>{{.ScoreSource}}</strong></div>
+    </div></section>
+  </div><aside>
+    <section class="panel"><h2>Progressive intervention</h2><div class="muted">Recommended: <strong>{{.RecommendedAction}}</strong>{{if .CurrentAction}} · Current: <strong>{{.CurrentAction}}</strong>{{end}}</div>
+      <form method="post" action="/accounts/{{.ID}}/actions"><label for="action">Action</label><select id="action" name="action"><option>observe</option><option>throttle</option><option>challenge</option><option>restrict</option><option>close</option></select><label for="note">Evidence-based note</label><textarea id="note" name="note" required placeholder="Explain why this reversible action is proportionate."></textarea><button type="submit">Record action</button></form>
+      <p class="warning">Permanent suspension is intentionally unavailable in this prototype.</p>
+    </section>
+  </aside></div>
+  <section class="panel timeline"><h2>Recent HTTP evidence</h2><table><thead><tr><th>Time</th><th>Endpoint</th><th>Status</th><th>Policy</th><th>Reasons</th></tr></thead><tbody>{{range .Events}}<tr><td class="mono">{{timestamp .At}}</td><td class="mono">{{.Endpoint}}</td><td>{{.Status}}</td><td class="{{.Decision.Action}}">{{.Decision.Action}} · {{.Decision.Score}}</td><td class="muted">{{join .Decision.Reasons ", "}}</td></tr>{{end}}</tbody></table></section>
+</main></body></html>
+{{end}}
