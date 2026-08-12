@@ -59,7 +59,7 @@ func New(options Options) *Server {
 		server.policy = policy.New(policy.DefaultConfig())
 	}
 	if server.recorder == nil {
-		server.recorder = &events.MemoryRecorder{}
+		server.recorder = events.DiscardRecorder{}
 	}
 	if server.logger == nil {
 		server.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -112,14 +112,18 @@ func (s *Server) auditAndEnforce(next http.Handler) http.Handler {
 		at := s.clock.Now()
 		requestID := fmt.Sprintf("request-%012d", s.sequence.Add(1))
 		endpoint := normalizeEndpoint(r.Method, r.URL.Path)
+		targetID, side := normalizedMarketTarget(r)
 		observation := policy.Observation{
-			At:        at,
-			AccountID: r.Header.Get("X-Account-ID"),
-			SessionID: r.Header.Get("X-Session-ID"),
-			DeviceID:  r.Header.Get("X-Device-ID"),
-			NetworkID: r.Header.Get("X-Network-ID"),
-			Method:    r.Method,
-			Endpoint:  endpoint,
+			ObservationID: requestID,
+			At:            at,
+			AccountID:     r.Header.Get("X-Account-ID"),
+			SessionID:     r.Header.Get("X-Session-ID"),
+			DeviceID:      r.Header.Get("X-Device-ID"),
+			NetworkID:     r.Header.Get("X-Network-ID"),
+			Method:        r.Method,
+			Endpoint:      endpoint,
+			TargetID:      targetID,
+			Side:          side,
 		}
 		decision := s.policy.Evaluate(observation)
 		var shadowDecision *policy.Decision
@@ -177,9 +181,35 @@ func (s *Server) auditAndEnforce(next http.Handler) http.Handler {
 			}
 		}
 		if err := s.recorder.Record(event); err != nil {
-			s.logger.Error("record request audit", "request_id", requestID, "error", err)
+			if !events.IsExpectedRecorderRejection(err) {
+				s.logger.Error("record request audit", "request_id", requestID, "error", err)
+			}
 		}
 	})
+}
+
+func normalizedMarketTarget(r *http.Request) (string, string) {
+	if r.Method != http.MethodPost || r.URL.Path != "/v1/orders" || r.Body == nil {
+		return "", ""
+	}
+	const maxMetadataBody = 16 << 10
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxMetadataBody+1))
+	if err != nil {
+		return "", ""
+	}
+	r.Body = io.NopCloser(strings.NewReader(string(body)))
+	if len(body) > maxMetadataBody {
+		return "", ""
+	}
+	var input struct {
+		ItemID string `json:"item_id"`
+		Side   string `json:"side"`
+	}
+	if json.Unmarshal(body, &input) != nil ||
+		(input.Side != "buy" && input.Side != "sell") {
+		return "", ""
+	}
+	return input.ItemID, input.Side
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {

@@ -2,8 +2,12 @@ package api
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -11,6 +15,12 @@ import (
 	"github.com/beejmaxx/http-bot-defense-lab/internal/events"
 	"github.com/beejmaxx/http-bot-defense-lab/internal/policy"
 )
+
+type errorRecorder struct {
+	err error
+}
+
+func (r errorRecorder) Record(events.Request) error { return r.err }
 
 func TestMissingIdentityIsAuditedAndDenied(t *testing.T) {
 	recorder := &events.MemoryRecorder{}
@@ -100,6 +110,101 @@ func TestShadowDecisionIsAuditedButNotEnforced(t *testing.T) {
 	}
 	if last.ShadowDecision.Action == last.Decision.Action {
 		t.Fatalf("test did not produce a policy disagreement: %+v", last)
+	}
+}
+
+func TestMarketplaceMetadataFeedsCoordinationShadowWithoutChangingBodyHandling(t *testing.T) {
+	recorder := &events.MemoryRecorder{}
+	server := New(Options{
+		Recorder:     recorder,
+		Policy:       policy.New(policy.DefaultConfig()),
+		ShadowPolicy: policy.New(policy.AdversarialCandidateConfig()),
+	})
+	for index := range 4 {
+		request := authorizedRequest(http.MethodPost, "/v1/orders", []byte(`{
+			"item_id":"item-curveball","side":"buy","price":120,"quantity":1
+		}`))
+		request.Header.Set("X-Account-ID", fmt.Sprintf("account-%d", index))
+		request.Header.Set("X-Session-ID", fmt.Sprintf("session-%d", index))
+		response := httptest.NewRecorder()
+		server.Handler().ServeHTTP(response, request)
+		if response.Code != http.StatusCreated {
+			t.Fatalf("request %d status=%d body=%s", index, response.Code, response.Body.String())
+		}
+	}
+	last := recorder.Events()[3]
+	if last.ShadowDecision == nil || last.ShadowDecision.Action != "deny" ||
+		!slices.Contains(last.ShadowDecision.Reasons, policy.ReasonTargetSynchronization) {
+		t.Fatalf("market target metadata did not reach coordination shadow: %+v", last)
+	}
+}
+
+func TestRecorderOverloadFailsOpenWithoutPerRequestLog(t *testing.T) {
+	var logs bytes.Buffer
+	server := New(Options{
+		Recorder: errorRecorder{err: events.ErrRecorderQueueFull},
+		Logger:   slog.New(slog.NewTextHandler(&logs, nil)),
+	})
+	response := httptest.NewRecorder()
+	server.Handler().ServeHTTP(
+		response,
+		authorizedRequest(http.MethodGet, "/v1/market/items", nil),
+	)
+
+	if response.Code != http.StatusOK || response.Header().Get("X-Policy-Action") != "allow" {
+		t.Fatalf("overload changed response: status=%d action=%q", response.Code, response.Header().Get("X-Policy-Action"))
+	}
+	if logs.Len() != 0 {
+		t.Fatalf("expected overflow to use counters, got log: %s", logs.String())
+	}
+}
+
+func TestUnexpectedRecorderFailureFailsOpenAndLogs(t *testing.T) {
+	var logs bytes.Buffer
+	wantErr := errors.New("synthetic recorder failure")
+	server := New(Options{
+		Recorder: errorRecorder{err: wantErr},
+		Logger:   slog.New(slog.NewTextHandler(&logs, nil)),
+	})
+	response := httptest.NewRecorder()
+	server.Handler().ServeHTTP(
+		response,
+		authorizedRequest(http.MethodGet, "/v1/market/items", nil),
+	)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("recorder failure changed status: %d", response.Code)
+	}
+	if !bytes.Contains(logs.Bytes(), []byte(wantErr.Error())) {
+		t.Fatalf("unexpected recorder failure was not logged: %s", logs.String())
+	}
+}
+
+func TestJoinedUnexpectedRecorderFailureIsNotHiddenByOverload(t *testing.T) {
+	var logs bytes.Buffer
+	wantErr := errors.New("synthetic registry failure")
+	server := New(Options{
+		Recorder: errorRecorder{err: errors.Join(events.ErrRecorderQueueFull, wantErr)},
+		Logger:   slog.New(slog.NewTextHandler(&logs, nil)),
+	})
+	response := httptest.NewRecorder()
+	server.Handler().ServeHTTP(
+		response,
+		authorizedRequest(http.MethodGet, "/v1/market/items", nil),
+	)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("joined recorder failure changed status: %d", response.Code)
+	}
+	if !bytes.Contains(logs.Bytes(), []byte(wantErr.Error())) {
+		t.Fatalf("unexpected joined failure was not logged: %s", logs.String())
+	}
+}
+
+func TestDefaultRecorderIsBoundedDiscard(t *testing.T) {
+	server := New(Options{})
+	if _, ok := server.recorder.(events.DiscardRecorder); !ok {
+		t.Fatalf("default recorder = %T, want events.DiscardRecorder", server.recorder)
 	}
 }
 

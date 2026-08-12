@@ -3,11 +3,28 @@
 ## Two detection paths
 
 The request-time path is intentionally small and deterministic. HTTP middleware
-normalizes the route, updates bounded per-account state in 64 account-keyed
-shards, produces a score and
+normalizes the route, updates bounded online state in 64 account-keyed shards,
+produces a score and
 reason codes, applies a progressive policy, and appends an audit event. The
 current prototype fails open for ordinary internal recording errors and does
 not let storage availability determine the HTTP response.
+
+Online state has two independent bounds: each account retains at most 512
+samples and each shard admits at most 4,096 accounts. Idle state expires after
+30 minutes when a shard next admits an account. At capacity, the shard
+deterministically evicts its oldest account. Duplicate observation IDs return a
+cached decision without incrementing counters; a late same-account timestamp is
+normalized to the last accepted timestamp so negative intervals cannot corrupt
+the backward rate-window scan. `/stats` on the local scoring adapter exposes
+the policy bounds plus active state, expiry, eviction, duplicate, and late-event
+counters.
+
+The production-style API places audit JSONL behind a fixed-capacity,
+single-worker queue. Request handling never waits for file I/O; when the queue is
+full it drops the newest audit event and exposes admitted, written, dropped,
+failed, depth, and capacity metrics. Shutdown stops admission and drains the
+queue within a separate deadline. This is an observable in-process buffer, not
+crash durability or a substitute for a transactional outbox.
 
 The asynchronous path consumes the same privacy-minimized events. It measures
 longer behavioral windows and correlates accounts through pseudonymous device
@@ -56,6 +73,21 @@ The operations simulator is deliberately separate from detection. It converts
 assumed recall/FPR and product-operating inputs into user, harm, queue, appeal,
 and cost outcomes. This prevents a classifier score from being mistaken for a
 complete abuse program.
+
+## Local adversarial adapter
+
+`cmd/scorer` exposes the reference `policy-v1`, rejected
+`policy-v3-cadence`, or experimental `policy-v4-coordination` engine through a
+resettable `POST /reset` and `POST /observe` contract used by Red Queen Lab. It refuses to
+bind to a non-loopback address and translates the synthetic neutral action
+contract into normalized HTTP routes. This closes a test boundary between two
+separate repositories without creating a remotely usable traffic tool or
+transmitting simulator truth.
+
+V4 consumes minimal item and side metadata and keeps a sharded, bounded map of
+distinct accounts recently acting on each target/side pair. It exists to test
+one hypothesis learned from a frozen failure. It is not part of the default
+enforced v1 policy.
 
 ## Data separation
 

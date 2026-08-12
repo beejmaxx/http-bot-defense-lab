@@ -96,6 +96,21 @@ per 100K accounts. Generated JSON, CSV, and Markdown live under
 `policy-v2` is not presented as “the answer.” It is a concrete example of how
 to test a more sensitive policy without changing user-facing enforcement.
 
+## Cross-repository adaptive closure
+
+The resettable scorer now runs under the separate Red Queen Lab's bounded
+black-box search. The first real run found a 94-action v1 evasion. A cadence
+mitigation caught that family but was rejected because it detected every
+synthetic power-trader and delegated-household seed. A narrower four-account
+target/side coordination hypothesis caught the exact replay, blocked 54 later
+market actions, and reduced the trace's synthetic realized profit from 2,819 to
+1,200 with zero friction on the three declared hard-negative personas.
+
+Fresh adaptive search still found a profitable three-account evasion, now
+preserved as the next minimized failure. This is deliberately reported as a
+moving frontier, not a solved detector. See [adaptive detector closure](docs/adaptive-closure.md)
+for the method, results, and comparison limits.
+
 ## Anti-Abuse Operations Lab
 
 Detector accuracy is only one input to a viable program. A separate interactive
@@ -133,7 +148,9 @@ flowchart LR
     Q --> O[Operations scenario model]
 ```
 
-The online path uses 64 account-keyed shards and bounded state. The offline path
+The online path uses 64 account-keyed shards, bounded samples and account
+cardinality, idle-state expiry, duplicate idempotency, and explicit late-event
+normalization. The offline path
 adds long-session features and account/device/network correlation. Shared
 network fanout contributes no score on its own; synchronized behavior or other
 evidence must accompany it.
@@ -180,6 +197,10 @@ go run ./cmd/operations
 # Run the standalone marketplace API and /metrics endpoint
 go run ./cmd/api
 
+# Serve a resettable loopback-only scorer for Red Queen Lab
+go run ./cmd/scorer -policy v1
+# Alternatives for documented experiments: -policy v3 or -policy v4
+
 # Verify correctness and concurrency
 go vet ./...
 go test ./...
@@ -212,6 +233,7 @@ to the separate labels.
 | `cmd/cost` | Model traffic, retention, storage, and policy CPU |
 | `cmd/experiment` | Run adversarial scenarios and compare versioned policies |
 | `cmd/operations` | Serve the interactive anti-abuse operations simulator |
+| `cmd/scorer` | Serve the resettable loopback-only adversarial-test contract |
 | `internal/policy` | Explainable request-time scoring and enforcement |
 | `internal/behavior` | Longer-window features and entity correlation |
 | `internal/simulator` | Reproducible human and automation profiles |
@@ -241,6 +263,8 @@ to the separate labels.
 - All behavior is synthetic and hypothesis-driven.
 - Marketplace state and analyst actions are in memory.
 - JSONL is used for inspectable demo persistence, not storage efficiency.
+- The bounded asynchronous JSONL path can drop newest events under pressure and
+  exposes that loss in metrics; it is not a crash-durable transactional outbox.
 - The local analyst console has no authentication or durable case store.
 - Policies have not been calibrated against reviewed real-world outcomes.
 - Shadow comparison is local; durable assignment, policy registry, exposure
@@ -257,6 +281,7 @@ management, accessibility review, staged interventions, and rollback criteria.
 - [Threat model](docs/threat-model.md)
 - [Architecture](docs/architecture.md)
 - [Evaluation methodology](docs/evaluation.md)
+- [Adaptive detector closure](docs/adaptive-closure.md)
 - [KPI framework and formulas](docs/kpi-framework.md)
 - [30/60/90-day program plan](docs/30-60-90-plan.md)
 - [Assumptions register](docs/assumptions.md)

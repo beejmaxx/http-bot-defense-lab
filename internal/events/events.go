@@ -3,6 +3,7 @@ package events
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -45,6 +46,37 @@ type Recorder interface {
 	Record(Request) error
 }
 
+// IsExpectedRecorderRejection reports whether every component of err is a
+// bounded-boundary rejection already represented by recorder counters.
+func IsExpectedRecorderRejection(err error) bool {
+	if err == nil {
+		return false
+	}
+	if err == ErrRecorderQueueFull || err == ErrRecorderClosed {
+		return true
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		children := joined.Unwrap()
+		if len(children) == 0 {
+			return false
+		}
+		for _, child := range children {
+			if !IsExpectedRecorderRejection(child) {
+				return false
+			}
+		}
+		return true
+	}
+	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
+		return IsExpectedRecorderRejection(wrapped.Unwrap())
+	}
+	return false
+}
+
+type DiscardRecorder struct{}
+
+func (DiscardRecorder) Record(Request) error { return nil }
+
 type MemoryRecorder struct {
 	mu     sync.RWMutex
 	events []Request
@@ -74,12 +106,13 @@ func NewMultiRecorder(recorders ...Recorder) *MultiRecorder {
 }
 
 func (r *MultiRecorder) Record(event Request) error {
+	var failures []error
 	for _, recorder := range r.recorders {
 		if err := recorder.Record(event); err != nil {
-			return err
+			failures = append(failures, err)
 		}
 	}
-	return nil
+	return errors.Join(failures...)
 }
 
 type JSONLRecorder struct {
@@ -104,6 +137,9 @@ func (r *JSONLRecorder) Record(event Request) error {
 	defer r.mu.Unlock()
 	if err := json.NewEncoder(r.w).Encode(event); err != nil {
 		return fmt.Errorf("encode event: %w", err)
+	}
+	if err := r.w.Flush(); err != nil {
+		return fmt.Errorf("flush event: %w", err)
 	}
 	return nil
 }
