@@ -118,7 +118,7 @@ func TestMarketplaceMetadataFeedsCoordinationShadowWithoutChangingBodyHandling(t
 	server := New(Options{
 		Recorder:     recorder,
 		Policy:       policy.New(policy.DefaultConfig()),
-		ShadowPolicy: policy.New(policy.AdversarialCandidateConfig()),
+		ShadowPolicy: policy.New(policy.CoordinationCandidateConfig()),
 	})
 	for index := range 4 {
 		request := authorizedRequest(http.MethodPost, "/v1/orders", []byte(`{
@@ -136,6 +136,49 @@ func TestMarketplaceMetadataFeedsCoordinationShadowWithoutChangingBodyHandling(t
 	if last.ShadowDecision == nil || last.ShadowDecision.Action != "deny" ||
 		!slices.Contains(last.ShadowDecision.Reasons, policy.ReasonTargetSynchronization) {
 		t.Fatalf("market target metadata did not reach coordination shadow: %+v", last)
+	}
+	if last.TargetID != "item-curveball" || last.Side != "buy" {
+		t.Fatalf("coordination inputs missing from audit evidence: %+v", last)
+	}
+}
+
+func TestRejectedOrderDoesNotContributeCoordinationEvidence(t *testing.T) {
+	recorder := &events.MemoryRecorder{}
+	server := New(Options{
+		Recorder:     recorder,
+		Policy:       policy.New(policy.DefaultConfig()),
+		ShadowPolicy: policy.New(policy.CoordinationCandidateConfig()),
+	})
+	for index := range 4 {
+		body := []byte(`{"item_id":"item-curveball","side":"buy","price":120,"quantity":1}`)
+		if index == 0 {
+			body = []byte(`{"item_id":"item-curveball","side":"buy","price":120,"quantity":0}`)
+		}
+		request := authorizedRequest(http.MethodPost, "/v1/orders", body)
+		request.Header.Set("X-Account-ID", fmt.Sprintf("account-%d", index))
+		request.Header.Set("X-Session-ID", fmt.Sprintf("session-%d", index))
+		server.Handler().ServeHTTP(httptest.NewRecorder(), request)
+	}
+	for _, event := range recorder.Events() {
+		if event.ShadowDecision != nil && slices.Contains(
+			event.ShadowDecision.Reasons, policy.ReasonTargetSynchronization,
+		) {
+			t.Fatalf("rejected order poisoned coordination evidence: %+v", event)
+		}
+	}
+}
+
+func TestUnknownPathsUseBoundedMetricEndpoint(t *testing.T) {
+	recorder := &events.MemoryRecorder{}
+	server := New(Options{Recorder: recorder})
+	for index := range 100 {
+		request := authorizedRequest(http.MethodGet, fmt.Sprintf("/unknown/%d", index), nil)
+		server.Handler().ServeHTTP(httptest.NewRecorder(), request)
+	}
+	for _, event := range recorder.Events() {
+		if event.Endpoint != "OTHER" {
+			t.Fatalf("unbounded endpoint label: %q", event.Endpoint)
+		}
 	}
 }
 

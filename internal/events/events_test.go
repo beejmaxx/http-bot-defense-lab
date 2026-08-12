@@ -1,6 +1,7 @@
 package events
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -57,5 +58,29 @@ func TestJSONLRecorderFlushesSuccessfulRecord(t *testing.T) {
 	}
 	if err := recorder.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestJSONLRecorderAppendsAcrossRestarts(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "events.jsonl")
+	for _, requestID := range []string{"first", "second"} {
+		recorder, err := NewJSONLRecorder(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := recorder.Record(Request{RequestID: requestID}); err != nil {
+			t.Fatal(err)
+		}
+		if err := recorder.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(contents, []byte(`"request_id":"first"`)) ||
+		!bytes.Contains(contents, []byte(`"request_id":"second"`)) {
+		t.Fatalf("recorder truncated a prior run: %s", contents)
 	}
 }

@@ -39,12 +39,16 @@ duplicate action IDs are idempotent while retained, and late target timestamps
 are normalized and counted. Minimal order metadata is parsed before the product
 handler and the request body is restored for normal validation.
 
+V3 and v4 are isolated feature arms built from the same v1 thresholds. They do
+not inherit v2's separate sensitivity changes, so the experiment attributes the
+additional behavior to cadence and coordination respectively.
+
 Fresh search then selected only three accounts and again retained 100% of its
 profit, producing a new minimized 34-action failure. That is the desired end of
 the exercise: one known gap closed, an unsafe mitigation rejected, and the next
 frontier made reproducible.
 
-A local Apple M1 microbenchmark of the v4 enriched scoring path measured 5.72
+A local Apple M1 microbenchmark of the v4 enriched scoring path measured 1.98
 microseconds per observation, 397 allocated bytes, and five allocations over a
 fixed 10,000-iteration run. This is an implementation smoke measurement, not an
 HTTP p95/p99 or production capacity claim.

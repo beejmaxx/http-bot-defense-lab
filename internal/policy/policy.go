@@ -122,7 +122,7 @@ func CandidateConfig() Config {
 // replay. It remains executable because its legitimate-user impact is part of
 // the experiment record; it is not an approved policy.
 func CadenceCandidateConfig() Config {
-	config := CandidateConfig()
+	config := DefaultConfig()
 	config.Version = "policy-v3-cadence"
 	config.CadenceWindow = 3 * time.Minute
 	config.CadenceOrderCount = 12
@@ -130,10 +130,10 @@ func CadenceCandidateConfig() Config {
 	return config
 }
 
-// AdversarialCandidateConfig adds one auditable cross-account hypothesis learned
+// CoordinationCandidateConfig adds one auditable cross-account hypothesis learned
 // from adaptive replay. It is a local experiment, not an approved policy.
-func AdversarialCandidateConfig() Config {
-	config := CandidateConfig()
+func CoordinationCandidateConfig() Config {
+	config := DefaultConfig()
 	config.Version = "policy-v4-coordination"
 	config.CoordinationAccounts = 4
 	config.CoordinationWindow = 20 * time.Second

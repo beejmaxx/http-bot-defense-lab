@@ -46,7 +46,7 @@ marketplace HTTP API
       +--> bounded request-time state --> policy-v1 --> response
       |                              \--> policy-v2 shadow decision
       |
-      +--> append-only audit event
+      +--> bounded audit admission --> append-mode JSONL
                     |
                     v
           asynchronous analyzer

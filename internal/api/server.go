@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -111,10 +112,11 @@ func (s *Server) auditAndEnforce(next http.Handler) http.Handler {
 		started := time.Now()
 		at := s.clock.Now()
 		requestID := fmt.Sprintf("request-%012d", s.sequence.Add(1))
+		observationID := requestID
 		endpoint := normalizeEndpoint(r.Method, r.URL.Path)
-		targetID, side := normalizedMarketTarget(r)
+		targetID, side := s.normalizedMarketTarget(r)
 		observation := policy.Observation{
-			ObservationID: requestID,
+			ObservationID: observationID,
 			At:            at,
 			AccountID:     r.Header.Get("X-Account-ID"),
 			SessionID:     r.Header.Get("X-Session-ID"),
@@ -156,6 +158,7 @@ func (s *Server) auditAndEnforce(next http.Handler) http.Handler {
 
 		event := events.Request{
 			RequestID:     requestID,
+			ObservationID: observationID,
 			At:            at,
 			AccountID:     r.Header.Get("X-Account-ID"),
 			SessionID:     r.Header.Get("X-Session-ID"),
@@ -163,6 +166,8 @@ func (s *Server) auditAndEnforce(next http.Handler) http.Handler {
 			NetworkID:     r.Header.Get("X-Network-ID"),
 			Method:        r.Method,
 			Endpoint:      endpoint,
+			TargetID:      targetID,
+			Side:          side,
 			Status:        captured.status,
 			LatencyMicros: time.Since(started).Microseconds(),
 			Decision: events.Decision{
@@ -188,7 +193,7 @@ func (s *Server) auditAndEnforce(next http.Handler) http.Handler {
 	})
 }
 
-func normalizedMarketTarget(r *http.Request) (string, string) {
+func (s *Server) normalizedMarketTarget(r *http.Request) (string, string) {
 	if r.Method != http.MethodPost || r.URL.Path != "/v1/orders" || r.Body == nil {
 		return "", ""
 	}
@@ -201,12 +206,12 @@ func normalizedMarketTarget(r *http.Request) (string, string) {
 	if len(body) > maxMetadataBody {
 		return "", ""
 	}
-	var input struct {
-		ItemID string `json:"item_id"`
-		Side   string `json:"side"`
-	}
-	if json.Unmarshal(body, &input) != nil ||
-		(input.Side != "buy" && input.Side != "sell") {
+	var input createOrderRequest
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&input) != nil || decoder.Decode(&struct{}{}) != io.EOF ||
+		input.Price <= 0 || input.Quantity <= 0 ||
+		(input.Side != "buy" && input.Side != "sell") || !s.market.HasItem(input.ItemID) {
 		return "", ""
 	}
 	return input.ItemID, input.Side
@@ -282,10 +287,14 @@ func (s *Server) cancelOrder(w http.ResponseWriter, r *http.Request) {
 }
 
 func normalizeEndpoint(method, path string) string {
+	switch method + " " + path {
+	case "GET /v1/market/items", "GET /v1/account", "GET /v1/orders", "POST /v1/orders":
+		return method + " " + path
+	}
 	if method == http.MethodPost && strings.HasPrefix(path, "/v1/orders/") && strings.HasSuffix(path, "/cancel") {
 		return "POST /v1/orders/{orderID}/cancel"
 	}
-	return method + " " + path
+	return "OTHER"
 }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, destination any) error {

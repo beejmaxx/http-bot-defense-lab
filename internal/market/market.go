@@ -76,6 +76,13 @@ func (s *Service) Items() []Item {
 	return result
 }
 
+func (s *Service) HasItem(itemID string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, ok := s.items[itemID]
+	return ok
+}
+
 func (s *Service) Account(accountID string) Account {
 	s.mu.Lock()
 	defer s.mu.Unlock()

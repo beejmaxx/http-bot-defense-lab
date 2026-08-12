@@ -23,6 +23,7 @@ type Decision struct {
 // It intentionally contains no simulator label.
 type Request struct {
 	RequestID      string    `json:"request_id"`
+	ObservationID  string    `json:"observation_id,omitempty"`
 	At             time.Time `json:"at"`
 	AccountID      string    `json:"account_id"`
 	SessionID      string    `json:"session_id"`
@@ -30,6 +31,8 @@ type Request struct {
 	NetworkID      string    `json:"network_id"`
 	Method         string    `json:"method"`
 	Endpoint       string    `json:"endpoint"`
+	TargetID       string    `json:"target_id,omitempty"`
+	Side           string    `json:"side,omitempty"`
 	Status         int       `json:"status"`
 	LatencyMicros  int64     `json:"latency_micros"`
 	Decision       Decision  `json:"decision"`
@@ -125,7 +128,7 @@ func NewJSONLRecorder(path string) (*JSONLRecorder, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("create event directory: %w", err)
 	}
-	f, err := os.Create(path)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return nil, fmt.Errorf("create event file: %w", err)
 	}

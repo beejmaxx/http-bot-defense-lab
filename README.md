@@ -155,6 +155,10 @@ adds long-session features and account/device/network correlation. Shared
 network fanout contributes no score on its own; synchronized behavior or other
 evidence must accompany it.
 
+HTTP attempts keep unique request IDs. The engine and authorized loopback
+adapter accept explicit observation IDs for retry tests, but the public mock API
+does not trust a client-supplied idempotency key.
+
 ## Run the demo
 
 Requires Go 1.24 or later.

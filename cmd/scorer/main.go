@@ -34,7 +34,7 @@ func main() {
 	case "v3":
 		config = policy.CadenceCandidateConfig()
 	case "v4":
-		config = policy.AdversarialCandidateConfig()
+		config = policy.CoordinationCandidateConfig()
 	default:
 		fatal("invalid policy version", fmt.Errorf("%q", *policyVersion))
 	}

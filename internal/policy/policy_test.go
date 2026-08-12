@@ -115,7 +115,7 @@ func TestCandidateDoesNotChallengeIrregularPowerUserAtLowerCadence(t *testing.T)
 }
 
 func TestCoordinationCandidateRestrictsFourAccountsOnSameTargetAndSide(t *testing.T) {
-	engine := New(AdversarialCandidateConfig())
+	engine := New(CoordinationCandidateConfig())
 	start := time.Date(2026, 8, 11, 12, 0, 0, 0, time.UTC)
 	var decision Decision
 	for index := range 4 {
@@ -136,7 +136,7 @@ func TestCoordinationCandidateRestrictsFourAccountsOnSameTargetAndSide(t *testin
 }
 
 func TestCoordinationCandidateDoesNotFlagThreeAccountHousehold(t *testing.T) {
-	engine := New(AdversarialCandidateConfig())
+	engine := New(CoordinationCandidateConfig())
 	start := time.Date(2026, 8, 11, 12, 0, 0, 0, time.UTC)
 	for index := range 3 {
 		decision := engine.Evaluate(Observation{
@@ -155,7 +155,7 @@ func TestCoordinationCandidateDoesNotFlagThreeAccountHousehold(t *testing.T) {
 }
 
 func TestCoordinationRequiresSameTargetAndSide(t *testing.T) {
-	engine := New(AdversarialCandidateConfig())
+	engine := New(CoordinationCandidateConfig())
 	start := time.Date(2026, 8, 11, 12, 0, 0, 0, time.UTC)
 	observations := []Observation{
 		{TargetID: "item-a", Side: "buy"},
@@ -178,7 +178,7 @@ func TestCoordinationRequiresSameTargetAndSide(t *testing.T) {
 }
 
 func TestDuplicateDoesNotContributeCoordinationEvidence(t *testing.T) {
-	engine := New(AdversarialCandidateConfig())
+	engine := New(CoordinationCandidateConfig())
 	start := time.Date(2026, 8, 11, 12, 0, 0, 0, time.UTC)
 	first := Observation{
 		ObservationID: "duplicate", At: start, AccountID: "account-1", SessionID: "session-1",
@@ -203,7 +203,7 @@ func TestDuplicateDoesNotContributeCoordinationEvidence(t *testing.T) {
 }
 
 func TestRepeatedAccountCannotCrowdOutDistinctCoordinationEvidence(t *testing.T) {
-	config := AdversarialCandidateConfig()
+	config := CoordinationCandidateConfig()
 	config.Shards = 1
 	config.MaxCoordinationEventsPerTarget = 4
 	engine := New(config)
@@ -232,7 +232,7 @@ func TestRepeatedAccountCannotCrowdOutDistinctCoordinationEvidence(t *testing.T)
 }
 
 func TestCoordinationStateIsBoundedUnderTargetChurn(t *testing.T) {
-	config := AdversarialCandidateConfig()
+	config := CoordinationCandidateConfig()
 	config.Shards = 1
 	config.MaxCoordinationTargetsPerShard = 2
 	config.MaxCoordinationEventsPerTarget = 3
@@ -253,7 +253,7 @@ func TestCoordinationStateIsBoundedUnderTargetChurn(t *testing.T) {
 }
 
 func TestLateTargetObservationIsNormalized(t *testing.T) {
-	engine := New(AdversarialCandidateConfig())
+	engine := New(CoordinationCandidateConfig())
 	start := time.Date(2026, 8, 11, 12, 0, 0, 0, time.UTC)
 	offsets := []time.Duration{10 * time.Second, 5 * time.Second, 11 * time.Second, 12 * time.Second}
 	var decision Decision
@@ -457,7 +457,7 @@ func BenchmarkEvaluateHighCardinalityChurn(b *testing.B) {
 }
 
 func BenchmarkEvaluateCoordinationCandidate(b *testing.B) {
-	engine := New(AdversarialCandidateConfig())
+	engine := New(CoordinationCandidateConfig())
 	start := time.Date(2026, 8, 11, 12, 0, 0, 0, time.UTC)
 	b.ReportAllocs()
 	for index := range b.N {

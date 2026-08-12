@@ -104,7 +104,7 @@ func TestCoordinationCandidateClosesFrozenV1Evasion(t *testing.T) {
 		t.Fatalf("frozen v1 failure contract changed: %+v actions=%d", fixture.Expected, len(fixture.Actions))
 	}
 
-	server := New(policy.New(policy.AdversarialCandidateConfig()))
+	server := New(policy.New(policy.CoordinationCandidateConfig()))
 	detected := false
 	maxScore := 0
 	for _, action := range fixture.Actions {
